@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "ollama-12b": {
+      "command": "node",
+      "args": ["PATH/ollama-mcp/server.mjs"],
+      "env": {
+        "OLLAMA_HOST": "http://127.0.0.1:11434",
+        "DEFAULT_MODEL": "gemma4:12b"
+      }
+    }
+  }
+}
