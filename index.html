@@ -1,0 +1,1301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Knowledge Tower — Local NoSQL Know-How Viewer</title>
+  <style>
+    /* Theme tokens (dark mode default, light mode via [data-theme="light"]) */
+    :root {
+      --bg: #0f172a;
+      --bg-elevated: #1e293b;
+      --bg-card: #162033;
+      --bg-hover: #24324a;
+      --border: #334155;
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.14);
+      --lvl1: #64748b;
+      --lvl2: #3b82f6;
+      --lvl3: #10b981;
+      --lvl4: #f59e0b;
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+      --radius: 12px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    [data-theme="light"] {
+      --bg: #f1f5f9;
+      --bg-elevated: #ffffff;
+      --bg-card: #ffffff;
+      --bg-hover: #e2e8f0;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --accent: #0284c7;
+      --accent-soft: rgba(2, 132, 199, 0.1);
+      --shadow: 0 6px 20px rgba(15, 23, 42, 0.08);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      min-height: 100vh;
+    }
+
+    /* Sticky top navigation bar */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--bg-elevated);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 22px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .brand {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.2rem;
+      letter-spacing: -0.01em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .brand small {
+      color: var(--text-muted);
+      font-size: 0.82rem;
+    }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .pill-status {
+      font-size: 0.78rem;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid var(--border);
+      font-family: var(--mono);
+    }
+
+    button, .btn {
+      font-family: inherit;
+      font-size: 0.86rem;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text);
+      padding: 7px 12px;
+      border-radius: 8px;
+      transition: background 0.15s, border-color 0.15s, transform 0.08s;
+    }
+
+    button:hover, .btn:hover {
+      background: var(--bg-hover);
+      border-color: var(--accent);
+    }
+
+    button.primary {
+      background: var(--accent);
+      color: #0b1220;
+      border-color: transparent;
+      font-weight: 600;
+    }
+
+    button.primary:hover {
+      opacity: 0.92;
+      background: var(--accent);
+    }
+
+    /* Two-column workspace layout */
+    .layout {
+      display: grid;
+      grid-template-columns: 310px 1fr;
+      gap: 20px;
+      max-width: 1500px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+
+    @media (max-width: 960px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    aside {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .panel {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      box-shadow: var(--shadow);
+    }
+
+    .panel h2 {
+      margin: 0 0 10px 0;
+      font-size: 0.88rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .search-box {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.94rem;
+      outline: none;
+    }
+
+    .search-box:focus {
+      border-color: var(--accent);
+    }
+
+    .quick-queries {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 10px;
+    }
+
+    .quick-chip {
+      font-size: 0.76rem;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+
+    .quick-chip:hover {
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+
+    /* Knowledge Tower level selector */
+    .tower-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .tower-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.15s;
+    }
+
+    .tower-item:hover, .tower-item.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .tower-item-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .lvl-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .lvl-1 { background: var(--lvl1); }
+    .lvl-2 { background: var(--lvl2); }
+    .lvl-3 { background: var(--lvl3); }
+    .lvl-4 { background: var(--lvl4); }
+
+    .tower-title {
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+
+    .tower-sub {
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      display: block;
+    }
+
+    .count-badge {
+      font-size: 0.74rem;
+      font-family: var(--mono);
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+
+    /* Taxonomy tree (Group -> Subgroup -> Category) */
+    .tree-group {
+      margin-bottom: 10px;
+    }
+
+    .tree-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      text-align: left;
+      padding: 6px 8px;
+      border-radius: 7px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text);
+      font-size: 0.86rem;
+    }
+
+    .tree-btn:hover {
+      background: var(--bg-hover);
+      border-color: transparent;
+    }
+
+    .tree-btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .tree-group-btn { font-weight: 600; }
+    .tree-subgroups { padding-left: 12px; border-left: 1px dashed var(--border); margin-left: 8px; margin-top: 3px; }
+    .tree-categories { padding-left: 12px; margin-top: 2px; }
+    .tree-cat-btn { font-size: 0.82rem; color: var(--text-muted); }
+
+    /* Keyword tag cloud */
+    .tags-cloud {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .tag-btn {
+      font-size: 0.76rem;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      font-family: var(--mono);
+    }
+
+    .tag-btn.active, .tag-btn:hover {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    /* Main content area */
+    main {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    @media (max-width: 720px) {
+      .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    .stat-card {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+    }
+
+    .stat-card .stat-val {
+      font-size: 1.45rem;
+      font-weight: 700;
+      font-family: var(--mono);
+      color: var(--accent);
+    }
+
+    .stat-card .stat-label {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 10px 14px;
+    }
+
+    .active-filters {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.82rem;
+    }
+
+    .filter-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      font-size: 0.78rem;
+    }
+
+    .filter-pill button {
+      border: none;
+      background: transparent;
+      padding: 0 2px;
+      color: inherit;
+      font-weight: 700;
+    }
+
+    select {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 0.84rem;
+    }
+
+    /* Document cards grid */
+    .docs-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      gap: 14px;
+    }
+
+    .doc-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      cursor: pointer;
+      transition: transform 0.12s, border-color 0.15s, box-shadow 0.15s;
+      box-shadow: var(--shadow);
+    }
+
+    .doc-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--accent);
+    }
+
+    .doc-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .lvl-badge {
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 999px;
+      color: #fff;
+      white-space: nowrap;
+    }
+
+    .lvl-badge.l1 { background: var(--lvl1); }
+    .lvl-badge.l2 { background: var(--lvl2); }
+    .lvl-badge.l3 { background: var(--lvl3); }
+    .lvl-badge.l4 { background: var(--lvl4); color: #111827; }
+
+    .doc-card h3 {
+      margin: 0;
+      font-size: 1.04rem;
+      line-height: 1.3;
+    }
+
+    .doc-slug {
+      font-family: var(--mono);
+      font-size: 0.76rem;
+      color: var(--accent);
+      word-break: break-all;
+    }
+
+    .doc-breadcrumb {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .doc-summary {
+      font-size: 0.88rem;
+      color: var(--text);
+      margin: 0;
+      flex-grow: 1;
+    }
+
+    .doc-keywords {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
+    .kw-mini {
+      font-size: 0.72rem;
+      font-family: var(--mono);
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+
+    .doc-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      border-top: 1px solid var(--border);
+      padding-top: 8px;
+    }
+
+    /* Document detail reader */
+    .detail-view {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px;
+      box-shadow: var(--shadow);
+      display: none;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .detail-view.open {
+      display: flex;
+    }
+
+    .detail-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 12px;
+    }
+
+    .detail-title {
+      margin: 0;
+      font-size: 1.45rem;
+    }
+
+    .detail-meta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 0.82rem;
+    }
+
+    .meta-item strong {
+      display: block;
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+    }
+
+    .meta-item span {
+      font-family: var(--mono);
+      word-break: break-word;
+    }
+
+    .detail-content {
+      font-size: 0.98rem;
+      line-height: 1.7;
+      white-space: pre-wrap;
+    }
+
+    .relations-box {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .raw-json {
+      display: none;
+      background: #0b1120;
+      color: #e2e8f0;
+      padding: 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      overflow-x: auto;
+      white-space: pre;
+    }
+
+    .raw-json.visible { display: block; }
+
+    .empty-state {
+      background: var(--bg-elevated);
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 36px 20px;
+      text-align: center;
+      color: var(--text-muted);
+    }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1 id="dbTitle">🏛️ Knowledge Tower — Local NoSQL Know-How Base</h1>
+      <small id="dbSubtitle">Zero-server local NoSQL document viewer (works offline via file://)</small>
+    </div>
+    <div class="header-actions">
+      <span class="pill-status" id="dataSourceBadge">Loading database...</span>
+      <input type="file" id="jsonFileInput" accept=".json,application/json" class="hidden" />
+      <button type="button" id="loadJsonBtn" title="Load knowhow-db/db.json directly from disk">📂 Load db.json</button>
+      <button type="button" id="themeToggleBtn">☀️ Theme</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside>
+      <section class="panel">
+        <h2>NoSQL Search</h2>
+        <input
+          type="search"
+          id="searchInput"
+          class="search-box"
+          placeholder="e.g. check science, management, #devops..."
+          autocomplete="off"
+        />
+        <div class="quick-queries" id="quickQueries">
+          <span class="quick-chip" data-q="check math">check math</span>
+          <span class="quick-chip" data-q="check constants">check constants</span>
+          <span class="quick-chip" data-q="check achievements">check achievements</span>
+          <span class="quick-chip" data-q="check science">check science</span>
+          <span class="quick-chip" data-q="check management">check management</span>
+          <span class="quick-chip" data-q="knowledge tower">knowledge tower</span>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>Knowledge Tower (4 Levels)</h2>
+        <div class="tower-stack" id="towerStack"></div>
+      </section>
+
+      <section class="panel">
+        <h2>Groups › Subgroups › Categories</h2>
+        <div id="taxonomyTree"></div>
+      </section>
+
+      <section class="panel">
+        <h2>Keywords (Tags)</h2>
+        <div class="tags-cloud" id="tagsCloud"></div>
+      </section>
+    </aside>
+
+    <main>
+      <section class="stats-grid" id="statsGrid"></section>
+
+      <section class="toolbar">
+        <div class="active-filters" id="activeFilters">
+          <span style="color: var(--text-muted)">All documents</span>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <label for="sortSelect" style="font-size: 0.8rem; color: var(--text-muted);">Sort:</label>
+          <select id="sortSelect">
+            <option value="level-desc">Tower Level (Summit → Foundation)</option>
+            <option value="level-asc">Tower Level (Foundation → Summit)</option>
+            <option value="title-asc">Title (A → Z)</option>
+            <option value="updated-desc">Recently Updated</option>
+          </select>
+        </div>
+      </section>
+
+      <section class="detail-view" id="detailView"></section>
+      <section class="docs-grid" id="docsGrid"></section>
+    </main>
+  </div>
+
+  <!-- Local file:// fallback generated from knowhow-db/db.json by sync-db.ps1 -->
+  <script src="./knowhow-db/db.js"></script>
+
+  <script>
+    (function () {
+      // Application filter and selection state
+      const state = {
+        db: null,
+        query: "",
+        group: null,
+        subgroup: null,
+        category: null,
+        towerLevel: null,
+        keyword: null,
+        sort: "level-desc",
+        selectedSlug: null,
+        sourceLabel: "no data"
+      };
+
+      // Cached DOM element references
+      const els = {
+        dbTitle: document.getElementById("dbTitle"),
+        dbSubtitle: document.getElementById("dbSubtitle"),
+        dataSourceBadge: document.getElementById("dataSourceBadge"),
+        jsonFileInput: document.getElementById("jsonFileInput"),
+        loadJsonBtn: document.getElementById("loadJsonBtn"),
+        themeToggleBtn: document.getElementById("themeToggleBtn"),
+        searchInput: document.getElementById("searchInput"),
+        quickQueries: document.getElementById("quickQueries"),
+        towerStack: document.getElementById("towerStack"),
+        taxonomyTree: document.getElementById("taxonomyTree"),
+        tagsCloud: document.getElementById("tagsCloud"),
+        statsGrid: document.getElementById("statsGrid"),
+        activeFilters: document.getElementById("activeFilters"),
+        sortSelect: document.getElementById("sortSelect"),
+        detailView: document.getElementById("detailView"),
+        docsGrid: document.getElementById("docsGrid")
+      };
+
+      // Normalize strings for diacritic-insensitive and case-insensitive matching
+      function normalize(str) {
+        return String(str || "")
+          .toLowerCase()
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .trim();
+      }
+
+      // Strip natural-language command prefixes such as "check " or "find "
+      function cleanQuery(raw) {
+        let q = normalize(raw);
+        q = q.replace(/^(check|show|find|search|list|open)\s+/i, "");
+        q = q.replace(/^#/, "");
+        return q.trim();
+      }
+
+      // Escape HTML entities before injecting text into templates
+      function escapeHtml(str) {
+        return String(str || "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      // Build fast lookup tables for groups, subgroups, and categories
+      function buildTaxonomyMaps(db) {
+        const groupMap = {};
+        const subgroupMap = {};
+        const categoryMap = {};
+        const groups = (db.taxonomy && db.taxonomy.groups) || [];
+        for (const g of groups) {
+          groupMap[g.id] = g;
+          for (const sg of g.subgroups || []) {
+            subgroupMap[sg.id] = { ...sg, groupId: g.id };
+            for (const c of sg.categories || []) {
+              categoryMap[c.id] = { ...c, subgroupId: sg.id, groupId: g.id };
+            }
+          }
+        }
+        return { groupMap, subgroupMap, categoryMap };
+      }
+
+      function getLevelMeta(level) {
+        const levels = (state.db && state.db.tower_levels) || [];
+        return levels.find((l) => l.level === level) || {
+          level,
+          name: "Level " + level,
+          subtitle: ""
+        };
+      }
+
+      // Filter and sort documents based on active UI criteria
+      function getFilteredDocs() {
+        const docs = (state.db && state.db.documents) || [];
+        const { groupMap, subgroupMap, categoryMap } = buildTaxonomyMaps(state.db);
+        const q = cleanQuery(state.query);
+        const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
+
+        const result = docs.filter((doc) => {
+          if (state.group && doc.group !== state.group) return false;
+          if (state.subgroup && doc.subgroup !== state.subgroup) return false;
+          if (state.category && doc.category !== state.category) return false;
+          if (state.towerLevel && doc.tower_level !== state.towerLevel) return false;
+          if (state.keyword && !(doc.keywords || []).includes(state.keyword)) return false;
+
+          if (tokens.length > 0) {
+            const cat = categoryMap[doc.category] || {};
+            const sg = subgroupMap[doc.subgroup] || {};
+            const g = groupMap[doc.group] || {};
+            const haystack = normalize([
+              doc.id,
+              doc.slug,
+              doc.title,
+              doc.summary,
+              doc.content,
+              doc.group,
+              g.name,
+              doc.subgroup,
+              sg.name,
+              doc.category,
+              cat.name,
+              ...(cat.aliases || []),
+              ...(doc.keywords || []),
+              doc.source
+            ].join(" "));
+
+            return tokens.every((t) => haystack.includes(t));
+          }
+          return true;
+        });
+
+        result.sort((a, b) => {
+          if (state.sort === "level-desc") return (b.tower_level - a.tower_level) || a.title.localeCompare(b.title, "en");
+          if (state.sort === "level-asc") return (a.tower_level - b.tower_level) || a.title.localeCompare(b.title, "en");
+          if (state.sort === "title-asc") return a.title.localeCompare(b.title, "en");
+          if (state.sort === "updated-desc") return String(b.updated_at || "").localeCompare(String(a.updated_at || ""));
+          return 0;
+        });
+
+        return result;
+      }
+
+      function renderStats() {
+        const docs = state.db.documents || [];
+        const groups = (state.db.taxonomy && state.db.taxonomy.groups) || [];
+        let catCount = 0;
+        for (const g of groups) {
+          for (const sg of g.subgroups || []) catCount += (sg.categories || []).length;
+        }
+        const kwSet = new Set();
+        docs.forEach((d) => (d.keywords || []).forEach((k) => kwSet.add(k)));
+
+        els.statsGrid.innerHTML = `
+          <div class="stat-card"><div class="stat-val">${docs.length}</div><div class="stat-label">NoSQL Documents</div></div>
+          <div class="stat-card"><div class="stat-val">${groups.length}</div><div class="stat-label">Knowledge Groups</div></div>
+          <div class="stat-card"><div class="stat-val">${catCount}</div><div class="stat-label">Categories</div></div>
+          <div class="stat-card"><div class="stat-val">${kwSet.size}</div><div class="stat-label">Unique Keywords</div></div>
+        `;
+      }
+
+      function renderTower() {
+        const docs = state.db.documents || [];
+        const levels = [...(state.db.tower_levels || [])].sort((a, b) => b.level - a.level);
+
+        els.towerStack.innerHTML = levels.map((lvl) => {
+          const count = docs.filter((d) => d.tower_level === lvl.level).length;
+          const active = state.towerLevel === lvl.level ? "active" : "";
+          return `
+            <button type="button" class="tower-item ${active}" data-level="${lvl.level}" title="${escapeHtml(lvl.description)}">
+              <div class="tower-item-left">
+                <span class="lvl-dot lvl-${lvl.level}"></span>
+                <div>
+                  <span class="tower-title">L${lvl.level}: ${escapeHtml(lvl.name)}</span>
+                  <span class="tower-sub">${escapeHtml(lvl.subtitle)}</span>
+                </div>
+              </div>
+              <span class="count-badge">${count}</span>
+            </button>
+          `;
+        }).join("");
+
+        els.towerStack.querySelectorAll(".tower-item").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const lvl = Number(btn.dataset.level);
+            state.towerLevel = state.towerLevel === lvl ? null : lvl;
+            state.selectedSlug = null;
+            renderAll();
+          });
+        });
+      }
+
+      function renderTaxonomy() {
+        const docs = state.db.documents || [];
+        const groups = (state.db.taxonomy && state.db.taxonomy.groups) || [];
+
+        els.taxonomyTree.innerHTML = groups.map((g) => {
+          const gCount = docs.filter((d) => d.group === g.id).length;
+          const gActive = state.group === g.id && !state.subgroup && !state.category ? "active" : "";
+
+          const sgHtml = (g.subgroups || []).map((sg) => {
+            const sgCount = docs.filter((d) => d.subgroup === sg.id).length;
+            const sgActive = state.subgroup === sg.id && !state.category ? "active" : "";
+
+            const catHtml = (sg.categories || []).map((c) => {
+              const cCount = docs.filter((d) => d.category === c.id).length;
+              const cActive = state.category === c.id ? "active" : "";
+              return `
+                <button type="button" class="tree-btn tree-cat-btn ${cActive}" data-cat="${escapeHtml(c.id)}">
+                  <span>• ${escapeHtml(c.name)}</span>
+                  <span class="count-badge">${cCount}</span>
+                </button>
+              `;
+            }).join("");
+
+            return `
+              <div>
+                <button type="button" class="tree-btn ${sgActive}" data-subgroup="${escapeHtml(sg.id)}" data-parent-group="${escapeHtml(g.id)}">
+                  <span>▸ ${escapeHtml(sg.name)}</span>
+                  <span class="count-badge">${sgCount}</span>
+                </button>
+                <div class="tree-categories">${catHtml}</div>
+              </div>
+            `;
+          }).join("");
+
+          return `
+            <div class="tree-group">
+              <button type="button" class="tree-btn tree-group-btn ${gActive}" data-group="${escapeHtml(g.id)}">
+                <span>📁 ${escapeHtml(g.name)}</span>
+                <span class="count-badge">${gCount}</span>
+              </button>
+              <div class="tree-subgroups">${sgHtml}</div>
+            </div>
+          `;
+        }).join("");
+
+        els.taxonomyTree.querySelectorAll("[data-group]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const id = btn.dataset.group;
+            if (state.group === id && !state.subgroup && !state.category) {
+              state.group = null;
+            } else {
+              state.group = id;
+              state.subgroup = null;
+              state.category = null;
+            }
+            state.selectedSlug = null;
+            renderAll();
+          });
+        });
+
+        els.taxonomyTree.querySelectorAll("[data-subgroup]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const id = btn.dataset.subgroup;
+            if (state.subgroup === id && !state.category) {
+              state.subgroup = null;
+            } else {
+              state.group = btn.dataset.parentGroup;
+              state.subgroup = id;
+              state.category = null;
+            }
+            state.selectedSlug = null;
+            renderAll();
+          });
+        });
+
+        els.taxonomyTree.querySelectorAll("[data-cat]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const id = btn.dataset.cat;
+            if (state.category === id) {
+              state.category = null;
+            } else {
+              state.group = null;
+              state.subgroup = null;
+              state.category = id;
+            }
+            state.selectedSlug = null;
+            renderAll();
+          });
+        });
+      }
+
+      function renderTags() {
+        const docs = state.db.documents || [];
+        const counts = {};
+        docs.forEach((d) => {
+          (d.keywords || []).forEach((k) => {
+            counts[k] = (counts[k] || 0) + 1;
+          });
+        });
+        const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "en"));
+
+        els.tagsCloud.innerHTML = sorted.map(([kw, cnt]) => {
+          const active = state.keyword === kw ? "active" : "";
+          return `<button type="button" class="tag-btn ${active}" data-kw="${escapeHtml(kw)}">#${escapeHtml(kw)} (${cnt})</button>`;
+        }).join("");
+
+        els.tagsCloud.querySelectorAll(".tag-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const kw = btn.dataset.kw;
+            state.keyword = state.keyword === kw ? null : kw;
+            state.selectedSlug = null;
+            renderAll();
+          });
+        });
+      }
+
+      function renderActiveFilters(filteredCount) {
+        const pills = [];
+        if (state.query) pills.push({ label: `Search: "${state.query}"`, clear: () => { state.query = ""; els.searchInput.value = ""; } });
+        if (state.towerLevel) pills.push({ label: `Tower Level: L${state.towerLevel}`, clear: () => { state.towerLevel = null; } });
+        if (state.group) pills.push({ label: `Group: ${state.group}`, clear: () => { state.group = null; } });
+        if (state.subgroup) pills.push({ label: `Subgroup: ${state.subgroup}`, clear: () => { state.subgroup = null; } });
+        if (state.category) pills.push({ label: `Category: ${state.category}`, clear: () => { state.category = null; } });
+        if (state.keyword) pills.push({ label: `Tag: #${state.keyword}`, clear: () => { state.keyword = null; } });
+
+        els.activeFilters.innerHTML = "";
+        const countEl = document.createElement("span");
+        countEl.style.color = "var(--text-muted)";
+        countEl.textContent = `Results: ${filteredCount}`;
+        els.activeFilters.appendChild(countEl);
+
+        pills.forEach((p) => {
+          const span = document.createElement("span");
+          span.className = "filter-pill";
+          span.innerHTML = `${escapeHtml(p.label)} <button type="button" aria-label="Remove filter">×</button>`;
+          span.querySelector("button").addEventListener("click", () => {
+            p.clear();
+            state.selectedSlug = null;
+            renderAll();
+          });
+          els.activeFilters.appendChild(span);
+        });
+
+        if (pills.length > 0) {
+          const resetBtn = document.createElement("button");
+          resetBtn.type = "button";
+          resetBtn.textContent = "Clear filters";
+          resetBtn.style.padding = "4px 8px";
+          resetBtn.style.fontSize = "0.78rem";
+          resetBtn.addEventListener("click", () => {
+            state.query = "";
+            els.searchInput.value = "";
+            state.group = null;
+            state.subgroup = null;
+            state.category = null;
+            state.towerLevel = null;
+            state.keyword = null;
+            state.selectedSlug = null;
+            renderAll();
+          });
+          els.activeFilters.appendChild(resetBtn);
+        }
+      }
+
+      function renderDetail() {
+        if (!state.selectedSlug) {
+          els.detailView.classList.remove("open");
+          els.detailView.innerHTML = "";
+          return;
+        }
+        const docs = state.db.documents || [];
+        const doc = docs.find((d) => d.slug === state.selectedSlug);
+        if (!doc) {
+          state.selectedSlug = null;
+          els.detailView.classList.remove("open");
+          return;
+        }
+
+        const { groupMap, subgroupMap, categoryMap } = buildTaxonomyMaps(state.db);
+        const lvl = getLevelMeta(doc.tower_level);
+        const gName = (groupMap[doc.group] && groupMap[doc.group].name) || doc.group;
+        const sgName = (subgroupMap[doc.subgroup] && subgroupMap[doc.subgroup].name) || doc.subgroup;
+        const cName = (categoryMap[doc.category] && categoryMap[doc.category].name) || doc.category;
+
+        const relHtml = (doc.relations || []).map((relSlug) => {
+          const target = docs.find((d) => d.slug === relSlug);
+          const label = target ? target.title : relSlug;
+          return `<button type="button" class="quick-chip" data-open-slug="${escapeHtml(relSlug)}">🔗 ${escapeHtml(label)}</button>`;
+        }).join("");
+
+        const kwHtml = (doc.keywords || []).map((k) =>
+          `<button type="button" class="tag-btn" data-detail-kw="${escapeHtml(k)}">#${escapeHtml(k)}</button>`
+        ).join("");
+
+        els.detailView.classList.add("open");
+        els.detailView.innerHTML = `
+          <div class="detail-header">
+            <div>
+              <span class="lvl-badge l${doc.tower_level}">L${doc.tower_level}: ${escapeHtml(lvl.name)} (${escapeHtml(lvl.subtitle)})</span>
+              <h2 class="detail-title" style="margin-top:8px;">${escapeHtml(doc.title)}</h2>
+              <div class="doc-breadcrumb">${escapeHtml(gName)} › ${escapeHtml(sgName)} › ${escapeHtml(cName)}</div>
+            </div>
+            <div style="display:flex; gap:8px;">
+              <button type="button" id="toggleJsonBtn">{ } Raw JSON</button>
+              <button type="button" id="closeDetailBtn" class="primary">← Back to list</button>
+            </div>
+          </div>
+
+          <div class="detail-meta-grid">
+            <div class="meta-item"><strong>ID</strong><span>${escapeHtml(doc.id)}</span></div>
+            <div class="meta-item"><strong>Slug</strong><span>${escapeHtml(doc.slug)}</span></div>
+            <div class="meta-item"><strong>Category (slug)</strong><span>${escapeHtml(doc.category)}</span></div>
+            <div class="meta-item"><strong>Source</strong><span>${escapeHtml(doc.source || "n/a")}</span></div>
+            <div class="meta-item"><strong>Created / Updated</strong><span>${escapeHtml(doc.created_at || "-")} / ${escapeHtml(doc.updated_at || "-")}</span></div>
+          </div>
+
+          <div class="detail-content">${escapeHtml(doc.content)}</div>
+
+          <div>
+            <div style="font-size:0.78rem; color:var(--text-muted); margin-bottom:6px; text-transform:uppercase;">Keywords:</div>
+            <div class="tags-cloud">${kwHtml}</div>
+          </div>
+
+          ${relHtml ? `
+            <div>
+              <div style="font-size:0.78rem; color:var(--text-muted); margin-bottom:6px; text-transform:uppercase;">Related Documents:</div>
+              <div class="relations-box">${relHtml}</div>
+            </div>
+          ` : ""}
+
+          <pre class="raw-json" id="rawJsonPre">${escapeHtml(JSON.stringify(doc, null, 2))}</pre>
+        `;
+
+        document.getElementById("closeDetailBtn").addEventListener("click", () => {
+          state.selectedSlug = null;
+          renderDetail();
+        });
+
+        document.getElementById("toggleJsonBtn").addEventListener("click", () => {
+          document.getElementById("rawJsonPre").classList.toggle("visible");
+        });
+
+        els.detailView.querySelectorAll("[data-open-slug]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            state.selectedSlug = btn.dataset.openSlug;
+            renderDetail();
+            els.detailView.scrollIntoView({ behavior: "smooth", block: "start" });
+          });
+        });
+
+        els.detailView.querySelectorAll("[data-detail-kw]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            state.keyword = btn.dataset.detailKw;
+            state.selectedSlug = null;
+            renderAll();
+          });
+        });
+      }
+
+      function renderDocs() {
+        const filtered = getFilteredDocs();
+        const { groupMap, subgroupMap, categoryMap } = buildTaxonomyMaps(state.db);
+        renderActiveFilters(filtered.length);
+
+        if (filtered.length === 0) {
+          els.docsGrid.innerHTML = `
+            <div class="empty-state" style="grid-column: 1 / -1;">
+              <h3>No matching documents</h3>
+              <p>Try adjusting your search query or clearing the active filters.</p>
+            </div>
+          `;
+          return;
+        }
+
+        els.docsGrid.innerHTML = filtered.map((doc) => {
+          const lvl = getLevelMeta(doc.tower_level);
+          const gName = (groupMap[doc.group] && groupMap[doc.group].name) || doc.group;
+          const sgName = (subgroupMap[doc.subgroup] && subgroupMap[doc.subgroup].name) || doc.subgroup;
+          const cName = (categoryMap[doc.category] && categoryMap[doc.category].name) || doc.category;
+
+          const kwHtml = (doc.keywords || []).slice(0, 6).map((k) =>
+            `<span class="kw-mini">#${escapeHtml(k)}</span>`
+          ).join("");
+
+          return `
+            <article class="doc-card" data-slug="${escapeHtml(doc.slug)}">
+              <div class="doc-top">
+                <div class="doc-breadcrumb">${escapeHtml(gName)} › ${escapeHtml(sgName)} › <strong>${escapeHtml(cName)}</strong></div>
+                <span class="lvl-badge l${doc.tower_level}">L${doc.tower_level}: ${escapeHtml(lvl.name)}</span>
+              </div>
+              <h3>${escapeHtml(doc.title)}</h3>
+              <div class="doc-slug">/${escapeHtml(doc.slug)}</div>
+              <p class="doc-summary">${escapeHtml(doc.summary || "")}</p>
+              <div class="doc-keywords">${kwHtml}</div>
+              <div class="doc-footer">
+                <span>${escapeHtml(doc.source || "")}</span>
+                <span>${escapeHtml(doc.updated_at || "")}</span>
+              </div>
+            </article>
+          `;
+        }).join("");
+
+        els.docsGrid.querySelectorAll(".doc-card").forEach((card) => {
+          card.addEventListener("click", () => {
+            state.selectedSlug = card.dataset.slug;
+            renderDetail();
+            els.detailView.scrollIntoView({ behavior: "smooth", block: "start" });
+          });
+        });
+      }
+
+      function renderAll() {
+        if (!state.db) return;
+        els.dbTitle.textContent = "🏛️ " + (state.db.name || "Knowledge Tower — NoSQL Base");
+        els.dbSubtitle.textContent = state.db.description || "Local NoSQL document viewer";
+        els.dataSourceBadge.textContent = state.sourceLabel;
+        renderStats();
+        renderTower();
+        renderTaxonomy();
+        renderTags();
+        renderDetail();
+        renderDocs();
+      }
+
+      // Load database via fetch() on HTTP(S) or fall back to window.KNOWHOW_DB on file://
+      async function initData() {
+        if (location.protocol === "http:" || location.protocol === "https:") {
+          try {
+            const res = await fetch("./knowhow-db/db.json?t=" + Date.now());
+            if (res.ok) {
+              state.db = await res.json();
+              state.sourceLabel = "db.json (HTTP)";
+              renderAll();
+              return;
+            }
+          } catch (_) {
+            // Fall through to local db.js bundle
+          }
+        }
+
+        if (window.KNOWHOW_DB) {
+          state.db = window.KNOWHOW_DB;
+          state.sourceLabel = "db.js (local file://)";
+          renderAll();
+          return;
+        }
+
+        els.dataSourceBadge.textContent = "No data — load db.json";
+        els.docsGrid.innerHTML = `
+          <div class="empty-state" style="grid-column: 1 / -1;">
+            <h3>Database not loaded</h3>
+            <p>Click <strong>"📂 Load db.json"</strong> in the header and select <code>knowhow-db/db.json</code>, or run <code>knowhow-db/sync-db.ps1</code>.</p>
+          </div>
+        `;
+      }
+
+      // Wire UI event listeners
+      els.searchInput.addEventListener("input", (e) => {
+        state.query = e.target.value;
+        state.selectedSlug = null;
+        renderDocs();
+      });
+
+      els.sortSelect.addEventListener("change", (e) => {
+        state.sort = e.target.value;
+        renderDocs();
+      });
+
+      els.quickQueries.querySelectorAll(".quick-chip").forEach((chip) => {
+        chip.addEventListener("click", () => {
+          state.query = chip.dataset.q;
+          els.searchInput.value = state.query;
+          state.group = null;
+          state.subgroup = null;
+          state.category = null;
+          state.towerLevel = null;
+          state.keyword = null;
+          state.selectedSlug = null;
+          renderAll();
+        });
+      });
+
+      els.loadJsonBtn.addEventListener("click", () => els.jsonFileInput.click());
+      els.jsonFileInput.addEventListener("change", (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result));
+            state.db = parsed;
+            state.sourceLabel = file.name + " (manual upload)";
+            state.selectedSlug = null;
+            renderAll();
+          } catch (err) {
+            alert("JSON parse error: " + err.message);
+          }
+        };
+        reader.readAsText(file, "UTF-8");
+      });
+
+      // Persist light/dark theme preference in localStorage
+      const savedTheme = localStorage.getItem("knowhow-theme");
+      if (savedTheme === "light") document.documentElement.setAttribute("data-theme", "light");
+      els.themeToggleBtn.addEventListener("click", () => {
+        const isLight = document.documentElement.getAttribute("data-theme") === "light";
+        if (isLight) {
+          document.documentElement.removeAttribute("data-theme");
+          localStorage.setItem("knowhow-theme", "dark");
+        } else {
+          document.documentElement.setAttribute("data-theme", "light");
+          localStorage.setItem("knowhow-theme", "light");
+        }
+      });
+
+      initData();
+    })();
+  </script>
+</body>
+</html>
